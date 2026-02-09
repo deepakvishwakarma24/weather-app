@@ -1,0 +1,991 @@
+================================================================================
+         NEXT.JS WEATHER APP – COMPLETE EXPLANATION
+         (Viva Preparation & Faculty Review Notes)
+================================================================================
+
+
+================================================================================
+1. PROJECT OVERVIEW
+================================================================================
+
+WHAT THIS PROJECT DOES:
+-----------------------
+This is a simple weather website. The user types a city name (like "Dubai",
+"Delhi", or "London"), clicks a button, and the app shows the current weather
+for that city — including temperature, weather condition, humidity, wind speed,
+and a weather icon.
+
+WHY THIS PROJECT IS MADE:
+--------------------------
+This project is made to learn and demonstrate:
+  - How to build a real-world frontend application using modern tools
+  - How to use React and Next.js for building web pages
+  - How to fetch live data from an external API (OpenWeatherMap)
+  - How to use Tailwind CSS for fast and clean UI design
+  - How to handle user input, loading states, and errors
+
+WHY IT IS FRONTEND-ONLY:
+-------------------------
+All the weather data comes from OpenWeatherMap's public API. The browser
+itself directly sends a request to the API and gets the data back. There is
+no need for a backend server, database, or server-side processing. The API
+does all the heavy work — our job is just to ask for data and display it
+nicely on the screen.
+
+WHAT PROBLEM IT SOLVES:
+------------------------
+Instead of visiting a cluttered weather website with ads and complex menus,
+this app gives a clean, minimal, and fast interface to check weather for any
+city in the world instantly.
+
+
+================================================================================
+2. TECHNOLOGIES USED
+================================================================================
+
+WHAT IS NEXT.JS:
+-----------------
+Next.js is a framework built on top of React. React alone only handles the UI
+(user interface). Next.js adds extra features like:
+  - Routing (automatic page creation from files)
+  - Performance optimizations
+  - Server Components and Client Components
+  - Built-in project structure
+
+Think of React as the engine, and Next.js as the full car.
+
+WHAT IS APP ROUTER:
+--------------------
+App Router is Next.js's modern way of organizing pages. You create files inside
+the "app/" folder, and each "page.jsx" file automatically becomes a web page.
+
+For example:
+  - app/page.jsx       →  becomes the home page (http://localhost:3000/)
+  - app/about/page.jsx →  becomes the about page (http://localhost:3000/about)
+
+You don't need to configure any routes manually. Just create a file and it works.
+
+WHAT IS TAILWIND CSS:
+----------------------
+Tailwind CSS is a utility-first CSS framework. Instead of writing CSS in
+separate .css files with custom class names, you add small pre-built utility
+classes directly in your HTML/JSX.
+
+Example:
+  Normal CSS:   .button { background-color: blue; color: white; padding: 8px; }
+  Tailwind:     className="bg-blue-600 text-white p-2"
+
+Both do the same thing, but Tailwind is faster to write and easier to maintain.
+
+WHAT IS OPENWEATHERMAP API:
+----------------------------
+OpenWeatherMap is a free online service that provides weather data for any
+city in the world. It offers an API (Application Programming Interface) that
+our app can call to get live weather information like temperature, humidity,
+wind speed, and weather conditions.
+
+We use their "Current Weather Data" API endpoint:
+  https://api.openweathermap.org/data/2.5/weather?q={city}&units=metric&appid={key}
+
+
+================================================================================
+3. FILE-WISE EXPLANATION
+================================================================================
+
+
+--------------------------------------------------------------------------------
+3.1  app/page.jsx  (Home Page — Server Component)
+--------------------------------------------------------------------------------
+
+FULL CODE:
+----------
+  import SearchBar from "./components/SearchBar";
+
+  export default function Home() {
+    return (
+      <main className="flex items-center justify-center min-h-screen">
+        <SearchBar />
+      </main>
+    );
+  }
+
+WHY THIS FILE EXISTS:
+----------------------
+In Next.js App Router, "app/page.jsx" is the HOME PAGE. When someone visits
+http://localhost:3000, Next.js looks for this file and renders it on screen.
+Every Next.js project needs at least one page.jsx.
+
+WHY IT IS A SERVER COMPONENT:
+------------------------------
+In Next.js App Router, every component is a SERVER COMPONENT by default
+(unless you write "use client" at the top). Server Components run on the
+server — they are faster because they send less JavaScript to the browser.
+
+This file does NOT have "use client", so it is a Server Component.
+
+It does not need to be a Client Component because:
+  - It has no useState (no state management)
+  - It has no onClick (no event handling)
+  - It has no fetch() call
+  - It only does layout work — centering and rendering SearchBar
+
+LINE-BY-LINE EXPLANATION:
+--------------------------
+
+Line: import SearchBar from "./components/SearchBar";
+  → Imports the SearchBar component from the components folder.
+  → This means: "Bring me the SearchBar so I can use it here."
+
+Line: export default function Home() {
+  → Defines the main page component called "Home".
+  → "export default" means this is what Next.js will render for the "/" route.
+
+Line: <main className="flex items-center justify-center min-h-screen">
+  → <main> is a semantic HTML tag for main content.
+  → "flex" enables Flexbox layout.
+  → "items-center" centers children vertically.
+  → "justify-center" centers children horizontally.
+  → "min-h-screen" makes the container at least full viewport height.
+  → Together: content sits in the exact CENTER of the screen.
+
+Line: <SearchBar />
+  → Renders the SearchBar component inside the centered container.
+  → This is where the search input and weather results will appear.
+
+WHY NO FETCH OR STATE IS USED HERE:
+-------------------------------------
+Fetching weather data requires user interaction:
+  - User types a city name (needs useState)
+  - User clicks a button (needs onClick)
+  - App makes an API call (needs fetch)
+
+All of these require browser features (Client Component). But this file is a
+Server Component. So all the interactive logic is placed in SearchBar instead.
+
+This file only handles LAYOUT — centering things on screen.
+
+
+--------------------------------------------------------------------------------
+3.2  app/components/SearchBar.jsx  (Client Component — The Brain of the App)
+--------------------------------------------------------------------------------
+
+This is the MOST IMPORTANT file. It handles:
+  - User input
+  - API call
+  - Loading state
+  - Error handling
+  - Passing data to WeatherCard
+
+FULL CODE:
+----------
+  "use client";
+
+  import { useState } from "react";
+  import WeatherCard from "./WeatherCard";
+
+  export default function SearchBar() {
+    const [city, setCity] = useState("");
+    const [weather, setWeather] = useState(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+
+    const fetchWeather = async () => {
+      if (!city.trim()) return;
+
+      setLoading(true);
+      setError("");
+      setWeather(null);
+
+      try {
+        const response = await fetch(
+          `https://api.openweathermap.org/data/2.5/weather?q=${city}&units=metric&appid=${process.env.NEXT_PUBLIC_WEATHER_API_KEY}`
+        );
+
+        if (!response.ok) {
+          throw new Error("City not found. Please try again.");
+        }
+
+        const data = await response.json();
+        setWeather(data);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Enter") fetchWeather();
+    };
+
+    return (
+      <div className="flex flex-col items-center gap-6 p-8 w-full max-w-md">
+        <h1 className="text-3xl font-bold text-blue-900">Weather App</h1>
+
+        <div className="flex w-full gap-2">
+          <input
+            type="text"
+            placeholder="Enter city name..."
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="flex-1 px-4 py-2 rounded-lg border border-blue-300
+                       focus:outline-none focus:ring-2 focus:ring-blue-500
+                       text-gray-800"
+          />
+          <button
+            onClick={fetchWeather}
+            disabled={loading}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg
+                       hover:bg-blue-700 disabled:opacity-50
+                       transition-colors cursor-pointer"
+          >
+            Get Weather
+          </button>
+        </div>
+
+        {loading && <p className="text-blue-700 font-medium">Loading...</p>}
+        {error && <p className="text-red-600 font-medium">{error}</p>}
+        {weather && <WeatherCard data={weather} />}
+      </div>
+    );
+  }
+
+
+LINE-BY-LINE EXPLANATION:
+--------------------------
+
+WHY "use client" IS REQUIRED:
+  → "use client" is a directive (instruction) at the top of the file.
+  → It tells Next.js: "This file needs to run in the BROWSER, not the server."
+  → It is required here because this file uses:
+      - useState (React state management)
+      - onClick (button click handler)
+      - onChange (input typing handler)
+      - fetch() (browser API call)
+  → All of these only work in the browser.
+  → Without "use client", Next.js would treat it as a Server Component and
+    throw errors.
+
+IMPORTS:
+  → import { useState } from "react";
+      - useState is a React Hook that lets you create variables that can
+        change over time and automatically update the UI.
+  → import WeatherCard from "./WeatherCard";
+      - Brings in the WeatherCard component to display the results.
+
+WHAT IS useState:
+  → useState is a React Hook (a special function).
+  → It creates a STATE VARIABLE — a variable that, when changed, causes
+    the component to RE-RENDER (update the UI automatically).
+  → Syntax: const [value, setValue] = useState(initialValue);
+      - "value" is the current value
+      - "setValue" is the function to update it
+      - "initialValue" is what it starts with
+
+EACH STATE VARIABLE EXPLAINED:
+
+  const [city, setCity] = useState("");
+    → Stores the city name that the user types.
+    → Starts as "" (empty string).
+    → Updated every time the user types a letter.
+
+  const [weather, setWeather] = useState(null);
+    → Stores the weather data received from the API.
+    → Starts as null (no data yet).
+    → Updated after a successful API call.
+
+  const [loading, setLoading] = useState(false);
+    → Tracks whether the app is currently fetching data.
+    → true = show "Loading..." text.
+    → false = hide "Loading..." text.
+    → Starts as false (not loading initially).
+
+  const [error, setError] = useState("");
+    → Stores any error message (e.g., "City not found").
+    → Starts as "" (no error).
+    → Updated if the API call fails.
+
+WHAT HAPPENS WHEN USER TYPES A CITY:
+  → The <input> element has: value={city} onChange={(e) => setCity(e.target.value)}
+  → "value={city}" means the input always shows what's in the "city" state.
+    This is called a CONTROLLED INPUT.
+  → "onChange" fires every time the user types or deletes a character.
+  → "e.target.value" is the current text in the input box.
+  → "setCity(e.target.value)" updates the "city" state with the new text.
+  → React re-renders the component, and the input shows the updated text.
+
+WHAT HAPPENS WHEN BUTTON IS CLICKED:
+  → The button has: onClick={fetchWeather}
+  → When the user clicks "Get Weather", it calls the fetchWeather function.
+
+THE fetchWeather FUNCTION (MOST IMPORTANT PART):
+
+  const fetchWeather = async () => {
+    → "async" means this function will do asynchronous work.
+    → Asynchronous = the function will wait for the API to respond without
+      freezing the entire page.
+
+  if (!city.trim()) return;
+    → Safety check. If the input is empty or just spaces, do nothing.
+    → trim() removes spaces from both ends of the string.
+    → "!" means NOT. So: "if city is empty, return (stop here)."
+
+  setLoading(true);
+    → Sets loading to true → UI shows "Loading..." text.
+
+  setError("");
+    → Clears any previous error message.
+
+  setWeather(null);
+    → Clears any previous weather data (removes old WeatherCard).
+
+  try {
+    → Starts a TRY block. Code inside "try" might fail (e.g., network error,
+      invalid city). If it fails, execution jumps to the "catch" block.
+
+  const response = await fetch(
+    `https://api.openweathermap.org/data/2.5/weather?q=${city}&units=metric&appid=${process.env.NEXT_PUBLIC_WEATHER_API_KEY}`
+  );
+    → fetch() is a built-in browser function to make HTTP requests.
+    → It sends a GET request to the OpenWeatherMap API.
+    → "await" pauses this function until the API responds. But the UI stays
+      responsive — only this function waits, not the whole page.
+    → The URL contains QUERY PARAMETERS (explained in Section 4).
+    → process.env.NEXT_PUBLIC_WEATHER_API_KEY reads the API key from .env.local.
+    → The response is stored in the "response" variable.
+
+  if (!response.ok) {
+    throw new Error("City not found. Please try again.");
+  }
+    → response.ok is true if HTTP status is 200-299 (success).
+    → If the city doesn't exist, API returns status 404 → response.ok is false.
+    → "throw new Error(...)" creates an error object with a message and
+      immediately jumps to the "catch" block.
+
+  const data = await response.json();
+    → The API sends data as a JSON string (text format).
+    → .json() PARSES (converts) that string into a JavaScript object.
+    → Now we can access data.name, data.main.temp, etc.
+    → "await" is needed because parsing is also an asynchronous operation.
+
+  setWeather(data);
+    → Stores the weather data in state.
+    → React re-renders the component.
+    → Since "weather" now has data, the line {weather && <WeatherCard data={weather} />}
+      becomes true → WeatherCard is rendered with the data.
+
+  } catch (err) {
+    setError(err.message);
+  }
+    → If ANYTHING in the try block fails (network error, invalid city, etc.),
+      execution jumps here.
+    → err.message contains the error text (e.g., "City not found...").
+    → setError stores it in state → UI shows the error in red text.
+
+  } finally {
+    setLoading(false);
+  }
+    → "finally" runs NO MATTER WHAT — whether the try succeeded or failed.
+    → Sets loading to false → "Loading..." text disappears.
+    → This ensures the loading indicator always goes away.
+
+THE handleKeyDown FUNCTION:
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") fetchWeather();
+  };
+    → Listens for keyboard key presses on the input field.
+    → If the user presses Enter, it calls fetchWeather().
+    → This is a convenience feature — user doesn't have to click the button.
+
+THE JSX (UI PART):
+
+  <input value={city} onChange={(e) => setCity(e.target.value)} onKeyDown={handleKeyDown}>
+    → Controlled input. Shows the "city" state value.
+    → Updates "city" state on every keystroke.
+    → Calls fetchWeather on Enter key press.
+
+  <button onClick={fetchWeather} disabled={loading}>Get Weather</button>
+    → Calls fetchWeather when clicked.
+    → disabled={loading} → button is grayed out and unclickable while
+      data is being fetched. Prevents double-clicking.
+
+  {loading && <p>Loading...</p>}
+    → CONDITIONAL RENDERING using &&.
+    → If loading is true → show "Loading..." text.
+    → If loading is false → show nothing.
+
+  {error && <p>{error}</p>}
+    → If error has a message → show it in red.
+    → If error is "" (empty) → show nothing.
+
+  {weather && <WeatherCard data={weather} />}
+    → If weather has data → render WeatherCard and PASS the data as a PROP.
+    → If weather is null → show nothing.
+
+HOW DATA FLOWS TO WEATHERCARD:
+  → SearchBar fetches the data and stores it in the "weather" state.
+  → It renders: <WeatherCard data={weather} />
+  → The "weather" object is passed as a PROP called "data" to WeatherCard.
+  → WeatherCard receives it and displays the information.
+
+
+--------------------------------------------------------------------------------
+3.3  app/components/WeatherCard.jsx  (Display Component — UI Only)
+--------------------------------------------------------------------------------
+
+FULL CODE:
+----------
+  export default function WeatherCard({ data }) {
+    const { name, main, weather, wind } = data;
+    const iconUrl = `https://openweathermap.org/img/wn/${weather[0].icon}@2x.png`;
+
+    return (
+      <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 w-full text-center">
+        <h2 className="text-2xl font-bold text-blue-900">{name}</h2>
+
+        <img src={iconUrl} alt={weather[0].description} className="mx-auto w-20 h-20" />
+
+        <p className="text-4xl font-semibold text-gray-800">
+          {Math.round(main.temp)}°C
+        </p>
+
+        <p className="text-lg text-gray-600 capitalize mt-1">
+          {weather[0].description}
+        </p>
+
+        <div className="flex justify-around mt-4 text-gray-700">
+          <div>
+            <p className="text-sm">Humidity</p>
+            <p className="font-semibold">{main.humidity}%</p>
+          </div>
+          <div>
+            <p className="text-sm">Wind Speed</p>
+            <p className="font-semibold">{wind.speed} m/s</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+WHY THIS COMPONENT EXISTS:
+---------------------------
+This follows the principle of SEPARATION OF CONCERNS:
+  - SearchBar handles LOGIC (fetching data, managing state)
+  - WeatherCard handles DISPLAY (showing data nicely)
+
+This makes the code:
+  - Cleaner and easier to read
+  - Easier to maintain and debug
+  - Reusable — WeatherCard can be used anywhere else too
+
+WHY IT HAS NO FETCH LOGIC:
+----------------------------
+WeatherCard's only job is to RECEIVE data and DISPLAY it. It doesn't need to
+know where the data came from or how it was fetched. It just shows what it gets.
+
+WHAT ARE PROPS:
+----------------
+Props (short for "properties") are how a parent component passes data to a
+child component. They work like function arguments.
+
+When SearchBar writes:  <WeatherCard data={weather} />
+  → "data" is the prop name
+  → "weather" is the value being passed
+  → WeatherCard receives it as: function WeatherCard({ data })
+
+LINE-BY-LINE EXPLANATION:
+
+  export default function WeatherCard({ data }) {
+    → Defines the component and receives "data" as a prop.
+    → { data } is DESTRUCTURING — extracting "data" from the props object.
+
+  const { name, main, weather, wind } = data;
+    → DESTRUCTURING the data object into individual variables:
+      - name    → city name (e.g., "Dubai")
+      - main    → object containing temp and humidity
+      - weather → array containing condition and icon info
+      - wind    → object containing speed
+
+  const iconUrl = `https://openweathermap.org/img/wn/${weather[0].icon}@2x.png`;
+    → Builds the URL for the weather icon image.
+    → weather[0].icon → the icon code from the API (e.g., "01d" for clear sky).
+    → @2x → gets a larger (double-size) version of the icon.
+    → Example result: https://openweathermap.org/img/wn/01d@2x.png
+
+WHAT EACH FIELD DISPLAYS:
+
+  {name}
+    → City name. Example: "Dubai"
+
+  {Math.round(main.temp)}°C
+    → Temperature in Celsius, rounded to a whole number.
+    → Math.round(25.7) = 26
+    → The ° symbol is for degrees.
+
+  {weather[0].description}
+    → Weather condition text. Example: "clear sky", "broken clouds"
+    → The "capitalize" Tailwind class makes it display as "Clear Sky"
+
+  {main.humidity}%
+    → Humidity percentage. Example: "47%"
+
+  {wind.speed} m/s
+    → Wind speed in meters per second. Example: "4.63 m/s"
+
+  <img src={iconUrl}>
+    → Displays the weather icon image from OpenWeatherMap's icon server.
+
+
+================================================================================
+4. API & DATA FLOW (CRITICAL FOR VIVA)
+================================================================================
+
+WHAT IS AN API:
+----------------
+API stands for Application Programming Interface. It is a way for two software
+systems to talk to each other.
+
+Simple analogy:
+  Think of a restaurant:
+  → You (the browser) give your order (request) to the waiter (API)
+  → The waiter goes to the kitchen (OpenWeatherMap server)
+  → The kitchen prepares your food (weather data)
+  → The waiter brings it back to you (response)
+
+In our project, the browser sends a request to OpenWeatherMap's API, and the
+API sends back weather data.
+
+WHAT IS AN API KEY:
+--------------------
+An API key is a unique password/ID given to you when you sign up for an API
+service. It is used to:
+  1. IDENTIFY who is making the request
+  2. LIMIT usage (free plan = 60 requests per minute)
+  3. PREVENT abuse (so nobody can overload the server)
+
+WHY API KEY IS NEEDED:
+-----------------------
+Without an API key, OpenWeatherMap won't respond to your request. It's like
+a membership card — you need it to get access.
+
+WHY .env.local IS USED:
+-------------------------
+The API key is a SECRET. If you write it directly in your code and push it
+to GitHub, anyone can see it and misuse it. So we store it in a .env.local
+file which:
+  1. Keeps the key separate from code
+  2. Is automatically excluded from Git (listed in .gitignore)
+  3. Is only available on your local machine
+
+WHY NEXT_PUBLIC_ PREFIX IS REQUIRED:
+--------------------------------------
+Next.js has a security rule:
+  → Only environment variables that start with "NEXT_PUBLIC_" are accessible
+    in the browser (Client Components).
+  → Variables without this prefix are ONLY available on the server.
+  → Since our fetch() runs in the browser (Client Component), we MUST use
+    the NEXT_PUBLIC_ prefix.
+
+Example:
+  NEXT_PUBLIC_WEATHER_API_KEY=abc123    ✅ Available in browser
+  WEATHER_API_KEY=abc123                ❌ NOT available in browser
+
+COMPLETE DATA FLOW:
+--------------------
+
+  Step 1: User types "Dubai" in the input box
+          → city state is updated to "Dubai"
+
+  Step 2: User clicks "Get Weather" button
+          → fetchWeather() function is called
+
+  Step 3: loading is set to true
+          → "Loading..." text appears on screen
+
+  Step 4: fetch() sends a GET request to:
+          https://api.openweathermap.org/data/2.5/weather?q=Dubai&units=metric&appid=YOUR_KEY
+
+  Step 5: The request travels over the internet to OpenWeatherMap's server
+
+  Step 6: OpenWeatherMap processes the request and finds weather data for Dubai
+
+  Step 7: OpenWeatherMap sends back a JSON response like:
+          {
+            "name": "Dubai",
+            "main": { "temp": 26.3, "humidity": 47 },
+            "weather": [{ "description": "clear sky", "icon": "01d" }],
+            "wind": { "speed": 4.63 }
+          }
+
+  Step 8: response.json() converts the JSON string into a JavaScript object
+
+  Step 9: setWeather(data) stores the object in React state
+
+  Step 10: React re-renders the component automatically
+
+  Step 11: WeatherCard receives the data as props and displays:
+           City: Dubai | Temp: 26°C | Condition: Clear Sky
+           Humidity: 47% | Wind: 4.63 m/s | Icon: sun image
+
+API URL PARAMETERS EXPLAINED:
+------------------------------
+
+  Full URL:
+  https://api.openweathermap.org/data/2.5/weather?q=Dubai&units=metric&appid=YOUR_KEY
+
+  Base URL: https://api.openweathermap.org/data/2.5/weather
+    → This is OpenWeatherMap's "Current Weather" API endpoint.
+
+  ? (Question mark)
+    → Separates the URL path from the query parameters.
+
+  q=Dubai
+    → "q" stands for QUERY.
+    → It tells the API which city's weather you want.
+
+  & (Ampersand)
+    → Separates multiple parameters.
+
+  units=metric
+    → Tells the API to return temperature in CELSIUS.
+    → Without this, temperature would be in Kelvin (not useful for display).
+    → Other options: "imperial" (Fahrenheit), "standard" (Kelvin).
+
+  appid=YOUR_KEY
+    → Your API key for authentication.
+    → Without this, the API will reject the request.
+
+
+================================================================================
+5. HTTP & FETCH
+================================================================================
+
+WHAT IS HTTP:
+--------------
+HTTP stands for HyperText Transfer Protocol. It is the set of rules that
+browsers and servers use to communicate with each other.
+
+Every time you:
+  - Visit a website → browser sends an HTTP request
+  - Submit a form → browser sends an HTTP request
+  - Fetch weather data → browser sends an HTTP request
+
+WHAT IS A GET REQUEST:
+-----------------------
+GET is one of the HTTP methods (types of requests). It means:
+  "I want to READ/RETRIEVE data."
+
+The data you want is specified in the URL (as parameters).
+
+Other common HTTP methods:
+  - GET     → Read/retrieve data
+  - POST    → Send/create new data
+  - PUT     → Update existing data
+  - DELETE  → Delete data
+
+WHY GET IS USED HERE:
+----------------------
+We are READING weather data. We are not sending data, creating records, or
+modifying anything. We are simply asking: "What is the weather in Dubai?"
+That's a READ operation → GET is the correct method.
+
+WHY POST IS NOT USED:
+----------------------
+POST is used when you want to SEND data to a server (like submitting a form,
+creating a user account, uploading a file). We are not sending data — we are
+asking for data. So POST would be incorrect here.
+
+WHAT fetch() DOES:
+-------------------
+fetch() is a built-in browser function (no installation needed). It:
+  1. Creates an HTTP request (GET by default)
+  2. Sends it to the specified URL
+  3. Waits for the server to respond
+  4. Returns a Response object
+
+Syntax:
+  const response = await fetch("URL");
+
+WHAT response.ok MEANS:
+------------------------
+HTTP responses come with STATUS CODES:
+  - 200 = Success (OK)
+  - 404 = Not Found (city doesn't exist)
+  - 500 = Server Error
+  - 401 = Unauthorized (bad API key)
+
+response.ok is:
+  - true  → if status code is between 200 and 299
+  - false → if status code is 400 or above
+
+In our app:
+  - Valid city → status 200 → response.ok = true ✅
+  - Invalid city → status 404 → response.ok = false ❌
+
+WHAT response.json() DOES:
+---------------------------
+The API sends data as a JSON STRING (plain text format). You cannot access
+properties of a string directly. So:
+  - response.json() PARSES (converts) the JSON string into a JavaScript OBJECT.
+  - After parsing, you can access data.name, data.main.temp, etc.
+
+Example:
+  Before .json():  '{"name":"Dubai","main":{"temp":26}}'  (string — useless)
+  After .json():   { name: "Dubai", main: { temp: 26 } }  (object — usable!)
+
+
+================================================================================
+6. TAILWIND CSS USAGE
+================================================================================
+
+WHY TAILWIND CSS IS USED:
+--------------------------
+  1. No need to create separate .css files
+  2. No need to think of class names
+  3. Faster to build UI
+  4. Consistent styling across the project
+  5. Easy to make responsive designs
+  6. Industry standard — used by many companies
+
+HOW TAILWIND HELPS IN UI:
+---------------------------
+Instead of writing:
+  .container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+
+You write:
+  className="flex items-center justify-center min-h-screen"
+
+Same result, but much faster to write and no separate file needed.
+
+COMMON TAILWIND CLASSES USED IN THIS PROJECT:
+----------------------------------------------
+
+  LAYOUT & FLEXBOX:
+  -----------------
+  flex               → Enables Flexbox layout
+  flex-col           → Stack children vertically (column direction)
+  items-center       → Center children vertically (cross-axis)
+  justify-center     → Center children horizontally (main-axis)
+  justify-around     → Distribute children with space around them
+  gap-2, gap-6       → Add spacing between flex children
+  w-full             → Width: 100%
+  max-w-md           → Maximum width: 448px (medium)
+  min-h-screen       → Minimum height: full viewport height
+  flex-1             → Grow to fill available space
+
+  SPACING (PADDING & MARGIN):
+  ----------------------------
+  p-6, p-8           → Padding on all 4 sides (6 = 24px, 8 = 32px)
+  px-4               → Padding left and right (16px)
+  py-2               → Padding top and bottom (8px)
+  mt-1, mt-4         → Margin top (4px, 16px)
+  mx-auto            → Margin left & right: auto (centers the element)
+
+  TEXT:
+  ------
+  text-sm            → Small text (14px)
+  text-lg            → Large text (18px)
+  text-2xl           → Extra large text (24px)
+  text-3xl           → 30px text
+  text-4xl           → 36px text
+  font-bold          → Bold text
+  font-semibold      → Semi-bold text
+  font-medium        → Medium weight text
+  text-center        → Center-align text
+  capitalize         → Capitalize first letter of each word
+
+  COLORS:
+  --------
+  text-white         → White text
+  text-gray-600      → Medium gray text
+  text-gray-700      → Darker gray text
+  text-gray-800      → Very dark gray text
+  text-blue-700      → Blue text (for loading)
+  text-blue-900      → Dark blue text
+  text-red-600       → Red text (for errors)
+  bg-blue-600        → Blue background
+  bg-white/80        → White background with 80% opacity
+
+  BORDERS & ROUNDED CORNERS:
+  ----------------------------
+  rounded-lg         → Rounded corners (large)
+  rounded-2xl        → Very rounded corners (extra large)
+  border             → 1px border
+  border-blue-300    → Light blue border color
+
+  EFFECTS:
+  ---------
+  shadow-lg          → Large drop shadow
+  backdrop-blur-sm   → Slight blur effect behind element
+  hover:bg-blue-700  → Darker blue on mouse hover
+  disabled:opacity-50 → 50% opacity when button is disabled
+  transition-colors  → Smooth color transition on hover
+  cursor-pointer     → Show pointer cursor on hover
+
+  FOCUS (INPUT):
+  ---------------
+  focus:outline-none     → Remove default browser outline
+  focus:ring-2           → Add a 2px ring around input
+  focus:ring-blue-500    → Ring color: blue
+
+  BACKGROUND GRADIENT (in layout.jsx):
+  -------------------------------------
+  bg-gradient-to-br      → Gradient going bottom-right
+  from-blue-100          → Gradient starts with light blue
+  to-blue-300            → Gradient ends with medium blue
+
+
+================================================================================
+7. COMMON VIVA QUESTIONS & ANSWERS
+================================================================================
+
+Q1: What does this project do?
+A1: It fetches real-time weather data from OpenWeatherMap API and displays
+    the city's temperature, weather condition, humidity, and wind speed.
+
+Q2: What technologies are used in this project?
+A2: Next.js (App Router), React, Tailwind CSS, OpenWeatherMap API, and
+    JavaScript (fetch with async/await).
+
+Q3: Why did you use Next.js instead of plain React?
+A3: Next.js provides built-in routing through the App Router, Server
+    Components for better performance, and a well-organized project structure.
+    It is the industry-standard React framework.
+
+Q4: What is the App Router in Next.js?
+A4: App Router is Next.js's modern routing system. Files inside the "app/"
+    folder automatically become pages. For example, app/page.jsx is the
+    home page.
+
+Q5: What is a Server Component?
+A5: A component that runs on the server. It cannot use useState, onClick,
+    or browser features. It's faster because it sends less JavaScript to
+    the browser. In Next.js, all components are Server Components by default.
+
+Q6: What is a Client Component?
+A6: A component that runs in the browser. It can handle user interaction,
+    manage state, and make fetch calls. You enable it by writing "use client"
+    at the top of the file.
+
+Q7: Why is "use client" needed in SearchBar.jsx?
+A7: Because SearchBar uses useState (for city, weather, loading, error) and
+    onClick (for the button). These features only work in the browser, so
+    the component must be declared as a Client Component.
+
+Q8: What is useState?
+A8: useState is a React Hook that creates a state variable. When the state
+    changes, React automatically re-renders the component to show the
+    updated value on screen.
+
+Q9: How is data fetched in this project?
+A9: Using the browser's built-in fetch() function with a GET request to
+    the OpenWeatherMap API. The function is async and uses await to wait
+    for the response.
+
+Q10: What is async/await?
+A10: "async" marks a function as asynchronous — it can wait for operations
+     without freezing the page. "await" pauses the function until a Promise
+     (like an API response) is resolved.
+
+Q11: What is an API?
+A11: API (Application Programming Interface) is a way for two software
+     systems to communicate. In our project, the browser sends a request
+     to OpenWeatherMap's API and receives weather data in response.
+
+Q12: What is an API key and why is it needed?
+A12: An API key is a unique identifier given when you register with an API
+     service. It's needed for authentication, usage tracking, and preventing
+     abuse. Without it, the API will reject requests.
+
+Q13: Why is the API key stored in .env.local?
+A13: For security. If the key is hardcoded in the source code and pushed
+     to GitHub, anyone can steal and misuse it. .env.local keeps it
+     separate and is excluded from version control.
+
+Q14: Why does the variable start with NEXT_PUBLIC_?
+A14: Next.js only exposes environment variables to the browser if they
+     start with "NEXT_PUBLIC_". Without this prefix, the variable would
+     be undefined in Client Components.
+
+Q15: What HTTP method is used and why?
+A15: GET method, because we are reading/retrieving weather data. We are
+     not creating, updating, or deleting anything.
+
+Q16: What happens if the user enters an invalid city?
+A16: The API returns a 404 status code. response.ok becomes false. We
+     throw an error, catch it, and display "City not found. Please try
+     again." in red text on the screen.
+
+Q17: What are props in React?
+A17: Props (properties) are how a parent component passes data to a child
+     component. SearchBar passes weather data to WeatherCard using
+     <WeatherCard data={weather} />.
+
+Q18: Why is WeatherCard a separate component?
+A18: Separation of concerns. SearchBar handles logic (fetching data).
+     WeatherCard handles display (showing data). This makes the code
+     cleaner, reusable, and easier to maintain.
+
+Q19: What does response.json() do?
+A19: It converts the raw JSON string received from the API into a
+     JavaScript object so we can access individual properties like
+     data.main.temp and data.name.
+
+Q20: What is Tailwind CSS and why is it used?
+A20: Tailwind CSS is a utility-first CSS framework. Instead of writing
+     CSS in separate files, you use pre-built classes directly in JSX.
+     It's faster, cleaner, and widely used in the industry.
+
+Q21: What is conditional rendering?
+A21: Showing or hiding UI elements based on a condition. For example,
+     {weather && <WeatherCard />} only renders WeatherCard when weather
+     data exists.
+
+Q22: What does the finally block do?
+A22: The finally block runs after try/catch regardless of whether the
+     operation succeeded or failed. Here it sets loading to false so
+     the "Loading..." text always disappears.
+
+Q23: Why is there no backend in this project?
+A23: The OpenWeatherMap API is publicly accessible from the browser.
+     No server-side processing is needed. The browser directly calls
+     the API and gets the data.
+
+Q24: What is a controlled input in React?
+A24: An input whose value is controlled by React state. The input has
+     value={city} and updates via onChange. React is the "single source
+     of truth" for the input's value.
+
+Q25: What is destructuring in JavaScript?
+A25: Destructuring is a way to extract values from objects or arrays into
+     individual variables. For example:
+     const { name, main, weather, wind } = data;
+     extracts these four properties from the data object.
+
+
+================================================================================
+8. FINAL SUMMARY (MEMORIZABLE — SAY THIS IN VIVA)
+================================================================================
+
+"This is a weather forecasting web application built using Next.js App Router
+with React and Tailwind CSS. The user enters a city name, and the app uses the
+browser's fetch() function to send a GET request to the OpenWeatherMap API.
+The API returns real-time weather data in JSON format, which is then parsed
+and displayed using React components. The project follows a component-based
+architecture — page.jsx handles layout as a Server Component, SearchBar.jsx
+handles user input and API calls as a Client Component using useState and
+async/await, and WeatherCard.jsx displays the weather data received via props.
+The API key is securely stored in a .env.local file using the NEXT_PUBLIC_
+prefix so it is accessible in the browser."
+
+
+================================================================================
+                         END OF EXPLANATION
+================================================================================
